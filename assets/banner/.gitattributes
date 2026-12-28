@@ -1,0 +1,2 @@
+# dbx compares its generated manifests byte for byte.
+.dbx-banner.json text eol=lf

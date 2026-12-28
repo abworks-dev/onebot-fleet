@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "config": "assets/banner.en.config.json",
+  "sha256": {
+    "banner.light.still.png": "d1917ccc14bf7e9d25472ea982c242bb5789335cf48d6734f32af6b0e4e832dc",
+    "banner.dark.still.png": "ea603ab78afdfd2679d104deb557d9e8cc7f70a6a9a4ed2cd07ea9cbe7006558"
+  }
+}

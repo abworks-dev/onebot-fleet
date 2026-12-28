@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "description": "本地 OneBot 11 消息网关，按联系人和群成员授权分发消息。支持 Orca、Alma、AstrBot 和 Hermes。",
+  "topics": [
+    "onebot",
+    "onebot-v11",
+    "message-routing",
+    "napcat",
+    "orca",
+    "astrbot",
+    "hermes-agent",
+    "alma",
+    "python",
+    "websocket"
+  ]
+}
