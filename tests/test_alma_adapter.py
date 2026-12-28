@@ -31,8 +31,9 @@ from onebot_fleet.gateway_config import GatewayConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN_DIR = ROOT / "alma_plugin_onebot_fleet"
-EXAMPLE_GATEWAY = ROOT / "examples" / "gateway-v08.json"
-EXAMPLE_BRIDGE = ROOT / "examples" / "alma-bridge.json"
+EXAMPLES = ROOT / "examples" / ("posix" if os.name == "posix" else "")
+EXAMPLE_GATEWAY = EXAMPLES / "gateway-v08.json"
+EXAMPLE_BRIDGE = EXAMPLES / "alma-bridge.json"
 
 V08_ENV = {
     "DEMO_PRIMARY": "PRIMARY" * 6,

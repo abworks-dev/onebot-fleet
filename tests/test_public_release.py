@@ -53,3 +53,13 @@ def test_example_variables_have_no_values():
         for line in file.read_text(encoding="utf-8-sig").splitlines():
             if line.strip() and not line.lstrip().startswith("#"):
                 assert re.fullmatch(r"[A-Z][A-Z0-9_]*=", line.strip()), file.name
+
+
+def test_platform_examples_differ_only_in_paths():
+    folder = ROOT / "examples"
+    for default in folder.glob("*.json"):
+        windows = default.read_text(encoding="utf-8")
+        posix = (folder / "posix" / default.name).read_text(encoding="utf-8")
+        expected = windows.replace("C:/replace-", "/replace-")
+        expected = expected.replace("local-orca/orca.exe", "local-orca/orca-ide")
+        assert json.loads(posix) == json.loads(expected)

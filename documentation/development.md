@@ -17,6 +17,8 @@ uv run --frozen python -m onebot_fleet.cli --help
 
 ## 独立网关
 
+Windows 使用 [examples](../examples/) 中的 JSON。Linux 和 macOS 使用 [examples/posix](../examples/posix/) 中的对应文件。两组示例共用同一套环境变量清单和授权规则。请先把占位路径换成目标机器上的绝对路径。Orca 桌面插件的自动安装器只支持 Windows x64。
+
 已有 OneBot 11 正向 WebSocket 服务时，从[配置示例](../examples/gateway-v08.json)开始。把配置放到仓库之外。账号和各个应用使用不同的授权引用，只把对应的值注入需要的进程。校验路径、端口和规则后再启动。
 
 ```sh

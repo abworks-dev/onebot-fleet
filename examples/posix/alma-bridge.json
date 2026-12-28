@@ -1,0 +1,27 @@
+{
+  "enabled": false,
+  "host": "127.0.0.1",
+  "gateway_port": 18792,
+  "bridge_port": 18793,
+  "app": "alma",
+  "account": "alma",
+  "gateway_token_env": "DEMO_ALMA_GATEWAY",
+  "bridge_token_env": "DEMO_ALMA_BRIDGE",
+  "state_path": "/replace-with-private-state/alma-bridge.sqlite3",
+  "concurrency": 2,
+  "routes": [
+    {
+      "project": "demo",
+      "role": "alma-private",
+      "chat_type": "private",
+      "users": ["20002"]
+    },
+    {
+      "project": "demo",
+      "role": "alma-group",
+      "chat_type": "group",
+      "group": "30001",
+      "users": ["20001", "20002"]
+    }
+  ]
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from contextlib import suppress
 from pathlib import Path
 
@@ -35,9 +36,10 @@ from onebot_fleet.orca_bot_config import OrcaConfig
 from onebot_fleet.orca_bot_store import OrcaStore
 
 ROOT = Path(__file__).resolve().parents[1]
-EXAMPLE_GATEWAY_V08 = ROOT / "examples" / "gateway-v08.json"
-EXAMPLE_ORCA_V08 = ROOT / "examples" / "orca-bot-v08.json"
-EXAMPLE_ALMA_V08 = ROOT / "examples" / "alma-bridge.json"
+EXAMPLES = ROOT / "examples" / ("posix" if os.name == "posix" else "")
+EXAMPLE_GATEWAY_V08 = EXAMPLES / "gateway-v08.json"
+EXAMPLE_ORCA_V08 = EXAMPLES / "orca-bot-v08.json"
+EXAMPLE_ALMA_V08 = EXAMPLES / "alma-bridge.json"
 EXAMPLE_GATEWAY_ENV_V08 = ROOT / "examples" / "gateway-v08.env.example"
 EXAMPLE_ORCA_ENV_V08 = ROOT / "examples" / "orca-bot-v08.env.example"
 EXAMPLE_ALMA_ENV_V08 = ROOT / "examples" / "alma-bridge.env.example"

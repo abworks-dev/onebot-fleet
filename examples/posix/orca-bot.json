@@ -1,0 +1,15 @@
+{
+  "enabled": false,
+  "host": "127.0.0.1",
+  "port": 18792,
+  "app": "desk",
+  "token_env": "DEMO_DESK",
+  "state_path": "/replace-with-private-state/orca-bot.sqlite3",
+  "executable": "/replace-with-local-orca/orca-ide",
+  "agent": "codex",
+  "concurrency": 1,
+  "bots": {"demo-private": "private"},
+  "routes": [
+    {"project": "demo", "role": "assistant", "chat_type": "private", "users": ["20001"], "bot": "demo-private"}
+  ]
+}
