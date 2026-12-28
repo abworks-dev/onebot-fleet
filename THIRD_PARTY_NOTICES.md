@@ -1,9 +1,11 @@
 # References and dependencies
 
-This repository implements a new adapter using Hermes' native plugin API and the
-OneBot 11 structured protocol. It does not vendor Hermes, NapCat, NoneBot, or
-`nonebot-plugin-hermes` implementations. It uses aiohttp as a separately installed
-dependency; its license remains applicable.
+OneBot Fleet implements a OneBot 11 gateway, host adapters and an Orca plugin.
+No third-party QQ client or NapCat executable is distributed in the source or plugin archive.
+The Windows installer can separately download embedded CPython, aiohttp and its
+dependencies, and an explicitly approved community archive of NapCat.
+See [the download manifest](orca_plugin_onebot_fleet/downloads.json) for sources and digests.
+Third-party programs retain their respective licenses and terms.
 
 Interface/compatibility references inspected during development:
 - NousResearch/hermes-agent: native platform registration, adapter ABC, source/event/session contracts.

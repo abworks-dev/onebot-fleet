@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 2,
+  "id": "onebot-fleet",
+  "name": "OneBot Fleet",
+  "version": "0.8.0",
+  "description": "管理一个 QQ 账号池的登录、消息桥接和权限，支持随 Orca 启动、掉线恢复与桌面提醒。",
+  "author": {
+    "name": "abworks-dev"
+  },
+  "engines": {
+    "orca": ">=1.4.323"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "personal",
+        "title": "OneBot Fleet",
+        "icon": "bot",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "notifications:show"
+    }
+  ],
+  "license": "MIT"
+}

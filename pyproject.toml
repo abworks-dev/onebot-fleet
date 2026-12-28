@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "onebot-fleet"
-version = "0.6.0"
-description = "Host-neutral OneBot 11 fleet with conservative delivery and Hermes/AstrBot adapters"
+version = "0.8.0"
+description = "Host-neutral OneBot 11 fleet with conservative delivery, gateway and host adapters"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 license = "MIT"
@@ -13,10 +13,13 @@ authors = [{name = "abworks-dev"}]
 dependencies = ["aiohttp>=3.12,<4"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "ruff>=0.12,<1"]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.24,<2", "PyYAML>=6,<7", "ruff>=0.12,<1"]
 
 [project.scripts]
 onebot-fleet = "onebot_fleet.cli:main"
+onebot-fleet-gateway = "onebot_fleet.gateway:main"
+onebot-fleet-orca-bot = "onebot_fleet.orca_bot:main"
+onebot-fleet-alma-bridge = "onebot_fleet.alma_bridge:main"
 hermes-onebot-fleet = "hermes_onebot_fleet.cli:main"
 
 [tool.hatch.build.targets.wheel]

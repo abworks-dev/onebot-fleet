@@ -69,3 +69,17 @@ def test_status_does_not_create_missing_database(tmp_path, monkeypatch):
         main()
     assert refused.value.code == 2
     assert not path.exists()
+
+
+def test_stage_alma_is_additive_and_refuses_overwrite(tmp_path, monkeypatch):
+    destination = tmp_path / "alma_plugin_onebot_fleet"
+    monkeypatch.setattr(sys, "argv", ["onebot-fleet", "stage-alma", "--destination", str(destination)])
+    main()
+    assert (destination / "manifest.json").is_file()
+    assert (destination / "package.json").is_file()
+    assert (destination / "main.js").is_file()
+    assert (destination / "README.md").is_file()
+    assert not (destination / ".env").exists()
+    with pytest.raises(SystemExit) as refused:
+        main()
+    assert refused.value.code == 2

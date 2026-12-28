@@ -1,0 +1,45 @@
+{
+  "host": "127.0.0.1",
+  "port": 18792,
+  "fleet": {
+    "logical_id": "demo",
+    "state_path": "C:/replace-with-existing-pool/state.sqlite3",
+    "accounts": [
+      {"id": "10001", "ws_url": "ws://127.0.0.1:19001", "token_env": "DEMO_PRIMARY", "priority": 1},
+      {"id": "10002", "ws_url": "ws://127.0.0.1:19002", "token_env": "DEMO_BACKUP", "priority": 2}
+    ],
+    "allowed_users": ["20001", "20002"],
+    "allowed_groups": ["30001"]
+  },
+  "apps": [
+    {
+      "id": "desk", "token_env": "DEMO_DESK",
+      "permissions": ["subscribe", "reply", "report"],
+      "visible_fields": ["text", "user_id", "chat_type"],
+      "concurrency": 2, "queue_limit": 32, "reply_limit": 1, "reply_ttl": 300
+    },
+    {
+      "id": "team", "token_env": "DEMO_TEAM",
+      "permissions": ["subscribe", "reply", "report"],
+      "visible_fields": ["text", "chat_type"],
+      "concurrency": 1, "queue_limit": 16, "reply_limit": 1, "reply_ttl": 180
+    },
+    {
+      "id": "reminders", "token_env": "DEMO_NOTIFY",
+      "permissions": ["notify"],
+      "notify_targets": {"standup": "obf:demo:group:30001"},
+      "max_per_hour": 3
+    }
+  ],
+  "routes": [
+    {
+      "app": "desk", "project": "demo", "role": "assistant", "priority": 10,
+      "chat_type": "private", "users": ["20001", "20002"]
+    },
+    {
+      "app": "team", "project": "demo", "role": "support", "priority": 10,
+      "chat_type": "group", "group": "30001", "users": ["20001", "20002"],
+      "mention": "10001", "prefix": "/help", "session": "shared"
+    }
+  ]
+}

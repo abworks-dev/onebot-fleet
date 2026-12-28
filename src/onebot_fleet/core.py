@@ -163,6 +163,7 @@ class FleetCore:
                     self.settings.stoploss,
                 )
                 self._stoploss_failed = False
+                await self._start_services()
                 for connection in self._connections.values():
                     await connection.start()
                 self._tasks.append(asyncio.create_task(self._health_loop()))
@@ -182,6 +183,9 @@ class FleetCore:
             except BaseException:
                 await self._stop()
                 raise
+
+    async def _start_services(self):
+        """Host hook under the instance lock, before transport starts."""
 
     async def disconnect(self):
         async with self._lifecycle_lock:
@@ -444,6 +448,12 @@ class FleetCore:
         return None
 
     @staticmethod
+    def _delivery_key(origin, chat_id, content, reply_to):
+        return hashlib.sha256(
+            json.dumps([origin, chat_id, content, reply_to], ensure_ascii=False).encode()
+        ).hexdigest()
+
+    @staticmethod
     def _recorded_result(row):
         return FleetSendResult(
             success=row["state"] == "sent",
@@ -473,9 +483,7 @@ class FleetCore:
                     retryable=False,
                 )
             async with self._send_lock:
-                key = hashlib.sha256(
-                    json.dumps([origin, chat_id, content, reply_to], ensure_ascii=False).encode()
-                ).hexdigest()
+                key = self._delivery_key(origin, chat_id, content, reply_to)
                 if self._store is None:
                     return FleetSendResult(success=False, error="adapter ledger unavailable", retryable=False)
                 previous = self._store.outbound(key)
@@ -627,9 +635,7 @@ class FleetCore:
             # Read-only account/group preflight only; no send RPC was attempted.
             raise NoRoute()
         origin = "publication:" + publication_key
-        key = hashlib.sha256(
-            json.dumps([origin, chat_id, content, None], ensure_ascii=False).encode()
-        ).hexdigest()
+        key = self._delivery_key(origin, chat_id, content, None)
         row = self._store.outbound(key)
         next_at = self._budget_wait.pop(key, None)
         if row is None and next_at is not None:

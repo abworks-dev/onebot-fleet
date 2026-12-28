@@ -130,7 +130,14 @@ def host(monkeypatch):
 
     registrations = []
 
-    def register(name, description, default_config_tmpl, support_streaming_message):
+    def register(
+        name,
+        description,
+        default_config_tmpl,
+        support_streaming_message,
+        config_metadata=None,
+        adapter_display_name=None,
+    ):
         def decorator(cls):
             registrations.append((name, cls, default_config_tmpl, support_streaming_message))
             return cls
@@ -149,6 +156,9 @@ def host(monkeypatch):
     }.items():
         setattr(api, name, value)
     modules["astrbot.api.event"].MessageChain = Chain
+    modules["astrbot.api.event"].filter = SimpleNamespace(
+        on_llm_request=lambda **kwargs: lambda function: function,
+    )
     modules["astrbot.api.message_components"].Plain = Plain
     modules["astrbot.api.star"].Context = SimpleNamespace
     modules["astrbot.api.star"].Star = Star

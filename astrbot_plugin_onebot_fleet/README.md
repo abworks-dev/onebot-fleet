@@ -1,6 +1,6 @@
-# OneBot Fleet for AstrBot (0.6.0, experimental)
+# OneBot Fleet for AstrBot
 
-Native platform type `onebot_fleet`; not an `aiocqhttp` client shim. Contract checked against AstrBot commit `1b10813c70949071fa11153cc4ec8c51421d13d0` using offline host doubles. No real QQ account, PC/live-profile integration, real AstrBot instance, or end-to-end success has been verified. **Do not claim full AstrBot/plugin compatibility.**
+This is the native `onebot_fleet` platform for AstrBot. See the [staging instructions](../documentation/development.md#astrbot) before installation.
 
 ## Install and cold start
 
@@ -39,6 +39,27 @@ The IDs above are placeholders. Set the named token environment variable in the 
 - `_has_send_oper` and the base host send metrics are updated only after `success` **and** a nonempty `message_id`. `event.fleet_receipts` is the adapter's immutable receipt view. It contains content digests, acknowledgements and generic failure codes, not tokens/raw exceptions.
 - `Context.send_message` is allowed only while this adapter's own event is active in the host context, for the exact same immutable session. Missing/cross-session contexts fail with `FleetDeliveryError`, never a swallowed `False`. Proactive sends are advertised **unsupported**. Unanchored publications must use the core's durable publisher, not fabricate event/metadata anchors.
 - Queue admission completes the core handoff; `handed_off` does not mean host execution or reply delivery is complete. A bounded full queue raises for the core to record; it does not indefinitely block the single inbound drain waiting for the entire host event.
+
+## Optional private replies and native `/new`
+
+Private acceptance mode is an additional **opt-in** platform setting, not a new host:
+
+```json
+"private_reply": {
+  "enabled": true,
+  "operator_id": "20001",
+  "physical_account": "10001",
+  "allow_new_conversation": false
+}
+```
+
+Replace the illustrative IDs with the existing exact approved user/account. This mode requires the original absolute state path, the full existing six-store namespace and complete pool, matching named credentials, a sole allowed user, no allowed groups and publisher disabled. It must not bootstrap an empty replacement database or run alongside the old owner.
+
+`allow_new_conversation` is a strict boolean and defaults to `false`. When explicitly enabled, only a structured pure-text message whose **original text is exactly `/new`** may reach AstrBot's native builtin command in that same private/physical scope. Leading/trailing spaces, line breaks, arguments, different case, mentions, quotes, attachments, other users, standby input and all other commands remain rejected. Native permission and command dispatch are not bypassed. If the builtin does not handle the command, the model-request hook stops it instead of treating it as model chat.
+
+The native builtin creates a new conversation while retaining previous conversation history and inheriting its persona. It does not delete long-term memories. Its one Plain confirmation still uses the original Fleet sender, ACK, budget, unknown and exact event/task fences. Current isolated verification covers real native ConversationManager + SQLite, preserved old history/persona and one same-physical confirmation; real QQ `/new` acceptance remains separately pending. Trusted native Python lifecycle callbacks are not an arbitrary-code sandbox.
+
+Before updating public plugin files, disable its platform or the Fleet plugin and confirm transport closure. Preserve installed account defaults and all private configuration. Enable the new checkbox only in the existing native platform form after loading the new code; do not paste real tokens or change logical/state/account identity.
 
 ## Important host limitation
 

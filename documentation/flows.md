@@ -1,5 +1,12 @@
 # Protected flows
 
+In the [standalone gateway](gateway.md), Fleet admission and dedup precede routing. A durable queue handoff precedes WS delivery, application ACK, execution and optional result reporting. Each reply rechecks the original event and enters the shared sender. A lost ACK never triggers an automatic replay. Only queued work with a confirmed original handoff remains eligible after restart.
+
+In v0.8, two independent Gateway v1 adapters extend this flow without weakening FleetCore or Gateway gates:
+
+- **Orca Bot flow** ([orca-bot.md](orca-bot.md)): Gateway event → static route check → durable `OrcaStore` claim → Gateway ACK & admission recheck → isolated local Orca CLI (`bot list`/`worktree ps`/`bot chats`/`agent launch`/`agent show`/`agent send`/`agent wait`/`agent read`) → deterministic `reply_id` submit → confirmed `sent` + `message_id` → Gateway `completed`. Interruptions or crash/restart mark jobs `uncertain` and quarantine the session.
+- **Alma bridge & plugin flow** ([alma.md](alma.md)): Plugin connects to `127.0.0.1` `/v1/alma/events` with independent bridge Bearer token → Bridge opens Gateway WS, authorizes route, persists opaque anchor `obfa_*` and deterministic `reply_id` in `AlmaBridgeStore`, ACKs Gateway and streams event → Plugin invokes Alma `channels.receive` and posts exact `queued`/`waiting`/`ignored`/`busy`/`duplicate`/`unknown` to `/v1/alma/handoffs` (`queued` maps to Gateway `running` only, never delivery) → Alma `send` must match `replyTo`, `chatId`, `kind`, `account`, expiry and handoff with plain text only → Bridge rechecks Gateway task/admission, marks `sending`, submits deterministic `reply_id` (querying the same `reply_id` on lost response), and returns success only when Gateway confirms `sent` with numeric `message_id`. Real Orca/Alma/QQ flows remain unverified; stop/disable adapters to roll back safely.
+
 The flows below retain the Hermes-specific host terminology. Since v0.6, connection, admission, ledger and delivery orchestration lives in `FleetCore`; the Hermes adapter only maps native host events/results and resolves profile credentials. The AstrBot branch instead hands admitted events to its native queue and requires the reply anchoring described in [the AstrBot contract](astrbot.md). Its queue handoff is not model completion, and host `after_sent` is not a delivery receipt. Neither host is enabled or migrated automatically by installing source.
 
 ## Owner text -> Agent

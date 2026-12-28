@@ -1,5 +1,12 @@
 # Permissions
 
+The [local gateway](gateway.md) authenticates each application separately, including WS upgrades. A unique winning route and explicit field grants are required. Ordinary replies bind the persisted event, recipient, admission revision and expiry. Private replies also bind the receiving account. Notification credentials are separate, alias-scoped and must never be distributed to reply clients.
+
+v0.8 adds two deny-by-default Gateway v1 clients with independent credential and permission boundaries:
+
+- **Orca Bot adapter** ([orca-bot.md](orca-bot.md)): disabled by default; static route whitelist for project, role, users, group and explicit Bot policy (`dedicated_low_privilege` mandatory for group chats). Invokes only fixed local `--environment local --json` Orca CLI commands without passing Gateway credentials or ambient `ORCA_*` overrides. Rejects `/` and `!` commands, CQ codes, media and unverified sessions.
+- **Alma bridge & plugin** ([alma.md](alma.md)): disabled by default; bridge listens only on `127.0.0.1` with a separate Bearer token distinct from Gateway and OneBot credentials, strict loopback `Host` check, no `Origin`, no query strings and no generic RPC. The JS plugin declares only `channels:register`, holds only the bridge token, refuses proactive messages, unanchored follow-up chunks, mismatched `replyTo`/`chatId`/`kind`/`account`, expired anchors and any attachments, and reports success only on confirmed Gateway `sent` + numeric `messageId`. Real Orca/Alma/QQ enforcement remains unverified; roll back by stopping the adapter/bridge and disabling the plugin.
+
 Core account, sender, target, revision, budget and publication rules apply to both v0.6 host adapters. References below to Hermes native gateway admission or `ONEBOT_FLEET_ALLOWED_USERS` describe the Hermes branch only. AstrBot has its own native platform/event bridge with anchored replies, strict text-only components and an explicit plugin activation gate; see [its permission and delivery contract](astrbot.md). The bridge does not sandbox arbitrary same-process Python plugins or supply Hermes tool approvals to AstrBot.
 
 | Actor/resource | Operation | Enforced rule | Deny outcome |

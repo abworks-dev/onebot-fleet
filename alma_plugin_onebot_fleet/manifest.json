@@ -1,0 +1,49 @@
+{
+  "id": "onebot-fleet",
+  "name": "OneBot Fleet",
+  "version": "0.8.0",
+  "author": {
+    "name": "abworks-dev"
+  },
+  "description": "Conservative plain-text OneBot Fleet channel integration via an authenticated local loopback bridge.",
+  "type": "integration",
+  "engines": {
+    "alma": ">=0.4.3129"
+  },
+  "permissions": [
+    "channels:register"
+  ],
+  "main": "main.js",
+  "activationEvents": [
+    "onStartup"
+  ],
+  "contributes": {
+    "configuration": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Explicitly opt in to connecting to the local OneBot Fleet Alma bridge on 127.0.0.1."
+        },
+        "bridgePort": {
+          "type": "integer",
+          "default": 18793,
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Loopback port of the local onebot-fleet-alma-bridge process."
+        },
+        "tokenEnv": {
+          "type": "string",
+          "default": "ONEBOT_FLEET_ALMA_BRIDGE_TOKEN",
+          "description": "Environment variable name supplying the independent bridge Bearer token (never store a literal token here)."
+        },
+        "account": {
+          "type": "string",
+          "default": "",
+          "description": "Optional non-secret logical account label that must match the local bridge capabilities."
+        }
+      }
+    }
+  }
+}

@@ -243,9 +243,9 @@ class Publisher:
         encoded = json.dumps([client_id, publication_id], separators=(",", ":")).encode("utf-8")
         return "publication:" + hashlib.sha256(encoded).hexdigest()
 
-    async def start(self) -> None:
+    async def start(self, *, shared_app: web.Application | None = None) -> None:
         async with self._lifecycle:
-            if self._runner is not None or not self.settings.enabled:
+            if self._worker is not None or not self.settings.enabled:
                 return
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
             try:
@@ -279,13 +279,27 @@ class Publisher:
                         "UPDATE publications SET status='unknown', error='delivery_unknown' WHERE status='sending'"
                     )
                 self._expire()
-                app = web.Application(client_max_size=_MAX_PAYLOAD, middlewares=[self._guard])
-                app.router.add_post("/v1/publications", self._post)
-                app.router.add_get("/v1/publications/{id}", self._get)
-                app.router.add_get("/v1/status", self._status)
-                self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=self.SHUTDOWN_TIMEOUT)
-                await self._runner.setup()
-                await web.TCPSite(self._runner, "127.0.0.1", self.settings.port).start()
+                app = shared_app if shared_app is not None else web.Application(client_max_size=_MAX_PAYLOAD)
+
+                # Keep publisher authentication and ACLs even on a shared listener.
+                def wrap(handler):
+                    if shared_app is None:
+                        return handler
+
+                    async def handle(request):
+                        return await self._guard(request, handler)
+
+                    return handle
+
+                if shared_app is None:
+                    app.middlewares.append(self._guard)
+                app.router.add_post("/v1/publications", wrap(self._post))
+                app.router.add_get("/v1/publications/{id}", wrap(self._get))
+                app.router.add_get("/v1/status", wrap(self._status))
+                if shared_app is None:
+                    self._runner = web.AppRunner(app, access_log=None, shutdown_timeout=self.SHUTDOWN_TIMEOUT)
+                    await self._runner.setup()
+                    await web.TCPSite(self._runner, "127.0.0.1", self.settings.port).start()
                 self._stopping = False
                 self._wake.set()
                 self._worker = asyncio.create_task(self._run(), name="onebot-publication-worker")

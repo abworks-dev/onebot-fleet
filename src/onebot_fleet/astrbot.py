@@ -29,6 +29,12 @@ from astrbot.core.platform.astr_message_event import current_message_event
 
 from .config import Settings
 from .core import FleetCore, target
+from .private_reply import (
+    EventSource,
+    NativePrivateExecutionMixin,
+    PrivateReplyCore,
+    PrivateReplyScope,
+)
 
 
 class FleetDeliveryError(RuntimeError):
@@ -132,6 +138,37 @@ class FleetMessageEvent(AstrMessageEvent):
         raise FleetDeliveryError("raw_client_not_supported")
 
 
+class PrivateFleetMessageEvent(NativePrivateExecutionMixin, FleetMessageEvent):
+    """Opt-in private acceptance event using the standard native event lifecycle."""
+
+    def __init__(self, *args, physical_account: str | None = None, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._fleet_physical = physical_account
+
+    async def send(self, message: MessageChain) -> None:
+        core = getattr(self._fleet_platform, "_core", None)
+        if isinstance(core, PrivateReplyCore):
+            core._new_diag_event(self, "reply_start", requested=True)
+        self.require_private_execution()
+        chain = getattr(message, "chain", None)
+        if not isinstance(chain, list) or len(chain) != 1 or type(chain[0]) is not Plain:
+            raise self._fail("single_plain_required")
+        text = _plain_text(message)
+        if (
+            self._fleet_confirmed
+            and hashlib.sha256(text.encode("utf-8")).hexdigest() not in self._fleet_confirmed
+        ):
+            raise self._fail("single_reply_required")
+        core = self._fleet_platform._core
+        try:
+            await super().send(message)
+        except BaseException:
+            core._new_diag_event(self, "reply_failed", failed=True)
+            raise
+        else:
+            core._new_diag_event(self, "reply_returned", confirmed=bool(self._fleet_confirmed))
+
+
 class OneBotFleetPlatform(Platform):
     """Manager-compatible platform; the plugin owns the revocable capability."""
 
@@ -157,6 +194,38 @@ class OneBotFleetPlatform(Platform):
             self.settings = Settings.from_mapping(platform_config.get("fleet", {}))
         except Exception:
             raise FleetDeliveryError("invalid_fleet_config") from None
+        self._private_scope: PrivateReplyScope | None = None
+        policy = platform_config.get("private_reply", {"enabled": False})
+        if (
+            not isinstance(policy, dict)
+            or type(policy.get("enabled")) is not bool
+            or type(policy.get("allow_new_conversation", False)) is not bool
+        ):
+            raise FleetDeliveryError("invalid_private_reply_policy")
+        if policy["enabled"]:
+            try:
+                if set(policy) not in (
+                    {"enabled", "operator_id", "physical_account"},
+                    {"enabled", "operator_id", "physical_account", "allow_new_conversation"},
+                ):
+                    raise ValueError
+                self._private_scope = PrivateReplyScope(
+                    policy["operator_id"],
+                    policy["physical_account"],
+                    policy.get("allow_new_conversation", False),
+                )
+                if (
+                    self.settings.publisher.enabled
+                    or not Path(self.settings.state_path).is_absolute()
+                    or set(self.settings.allowed_users) != {self._private_scope.operator_id}
+                    or self.settings.allowed_groups
+                    or self._private_scope.physical_account not in {a.id for a in self.settings.accounts}
+                ):
+                    raise ValueError
+            except Exception:
+                raise FleetDeliveryError("invalid_private_reply_policy") from None
+        elif set(policy) != {"enabled"}:
+            raise FleetDeliveryError("invalid_private_reply_policy")
         self._core: FleetCore | None = None
         self._stop = asyncio.Event()
         self._running = False
@@ -167,6 +236,51 @@ class OneBotFleetPlatform(Platform):
         config = getattr(self, "config", None)
         if config is not None and config.get("enable") is not True:
             raise FleetDeliveryError("platform_not_enabled")
+
+    def _private_enabled(self) -> bool:
+        try:
+            self._require_active()
+            return self._running and not self._stop.is_set()
+        except Exception:
+            return False
+
+    @staticmethod
+    def _log_new_diagnostics(phase: str, flags: dict[str, bool]) -> None:
+        # Temporary, fixed vocabulary only; never format a native/raw object.
+        fields = PrivateReplyCore._NEW_DIAG_FIELDS.get(phase) if type(phase) is str else None
+        if fields is None or set(flags) != set(fields) or any(type(v) is not bool for v in flags.values()):
+            return
+        from astrbot.api import logger
+
+        logger.info(
+            "FLEET_NEW_DIAG phase="
+            + phase
+            + " "
+            + " ".join(field + ("=true" if flags[field] else "=false") for field in fields)
+        )
+
+    def _private_event_source(self, event: object) -> EventSource:
+        if type(event) is not PrivateFleetMessageEvent or event._fleet_platform is not self:
+            raise FleetDeliveryError("native_private_event_required")
+        message = event.message_obj
+        if (
+            message.type != MessageType.FRIEND_MESSAGE
+            or event.session.message_type != message.type
+            or event.session.platform_name != self._platform_id
+            or message.message_id != event._fleet_anchor
+            or message.session_id != event.session_id
+        ):
+            raise FleetDeliveryError("private_source_changed")
+        return EventSource(
+            event._fleet_anchor,
+            message.self_id,
+            message.sender.user_id,
+            message.session_id,
+            "private",
+            event._fleet_physical,
+            event._fleet_target,
+            event.unified_msg_origin,
+        )
 
     def meta(self) -> PlatformMetadata:
         return PlatformMetadata(
@@ -188,13 +302,39 @@ class OneBotFleetPlatform(Platform):
             names = {account.token_env for account in self.settings.accounts}
             names.update(client.token_env for client in self.settings.publisher.clients)
             secrets = {name: os.environ.get(name, "") for name in names}
-            self._core = FleetCore(
-                self.settings,
+            arguments = dict(
                 state_path=Path(self.settings.state_path),
                 secrets=secrets,
                 message_handler=self._on_incoming,
                 receive_events=True,
             )
+            if self._private_scope is None:
+                self._core = FleetCore(self.settings, **arguments)
+            else:
+                # Acceptance mode must never bootstrap a fresh pool or enter the
+                # existing namespace without all named local credentials present.
+                path = Path(self.settings.state_path)
+                suffixes = (
+                    "",
+                    ".accounts.sqlite3",
+                    ".budget.sqlite3",
+                    ".health.sqlite3",
+                    ".reads.sqlite3",
+                    ".stoploss.sqlite3",
+                )
+                if any(not secrets[name] for name in names) or any(
+                    not path.with_name(path.name + suffix).is_file() for suffix in suffixes
+                ):
+                    raise FleetDeliveryError("existing_pool_and_named_tokens_required")
+                self._core = PrivateReplyCore(
+                    self.settings,
+                    **arguments,
+                    enabled=self._private_enabled,
+                    event_source=self._private_event_source,
+                    event_active=lambda event: event._execution_active,
+                    scope=self._private_scope,
+                    new_diagnostics=self._log_new_diagnostics,
+                )
             self._require_active()
             await self._core.connect()
             await self._stop.wait()
@@ -231,7 +371,8 @@ class OneBotFleetPlatform(Platform):
 
     def create_event(self, message: AstrBotMessage) -> FleetMessageEvent:
         # Public host convenience API MUST NOT manufacture a reply permission.
-        return FleetMessageEvent(self, message)
+        event_type = PrivateFleetMessageEvent if self._private_scope is not None else FleetMessageEvent
+        return event_type(self, message)
 
     async def _on_incoming(self, item: Any) -> None:
         self._require_active()
@@ -249,13 +390,28 @@ class OneBotFleetPlatform(Platform):
         message.raw_message = {"platform": "onebot_fleet", "message_id": item.dedup_key}
         if item.chat_type == "group":
             message.group_id = item.chat_id
-        event = FleetMessageEvent(self, message, anchor=item.dedup_key)
+        if self._private_scope is None:
+            event = FleetMessageEvent(self, message, anchor=item.dedup_key)
+        else:
+            event = PrivateFleetMessageEvent(
+                self,
+                message,
+                anchor=item.dedup_key,
+                physical_account=item.physical_account,
+            )
+            if not isinstance(self._core, PrivateReplyCore):
+                raise FleetDeliveryError("private_core_required")
+            self._core.bind_event(item, event)
         event.is_at_or_wake_command = True  # Core has already admitted mention/private ingress.
         # Successful queue admission is the handoff, not completion of host work.
         # A bounded full queue raises; do not stall the core's single drain forever.
         try:
             self.commit_event(event)
+            if self._private_scope is not None:
+                self._core._new_diag_event(event, "queued", queued=True)
         except Exception:
+            if self._private_scope is not None and self._core is not None:
+                self._core.forget_event(event)
             raise FleetDeliveryError("event_queue_unavailable") from None
 
     async def send_by_session(self, session: Any, message_chain: MessageChain) -> None:

@@ -1,6 +1,13 @@
 # Architecture and reliability boundaries
 
-v0.6 introduces a host-neutral `onebot_fleet.core.FleetCore` with Hermes and AstrBot host adapters. The diagram and native gateway details below describe the **Hermes compatibility branch**; AstrBot registration, UMO, lifecycle and ACK limitations are specified in [the AstrBot integration contract](astrbot.md). Both hosts use the same core policy and ledger implementation. Choose one active connection owner per account, not both hosts concurrently. This source change does not migrate a running profile or its state.
+The [v0.7 standalone gateway](gateway.md) owns FleetCore in place of an embedded host. Its SQLite queue references the original inbound ledger and adds one bounded WS dispatcher per authorized application. The original sender owns every mutating OneBot call. An independent notification principal can use Publisher on the same listener. All three owners share the state-path lock and must be mutually exclusive for a physical pool.
+
+v0.8 adds two independent plain-text Gateway v1 adapters that share `onebot_fleet.gateway_client.GatewayClient` and can subscribe concurrently to distinct authorized routes on the same `GatewayCore`:
+
+- **Orca Bot adapter** ([orca-bot.md](orca-bot.md)): local-only loopback client driving fixed `--environment local --json` Orca CLI commands with per-session SQLite isolation (`OrcaStore`) and exclusive file lock.
+- **Alma integration plugin + narrow loopback bridge** ([alma.md](alma.md)): `alma_plugin_onebot_fleet` uses native `fetch` with an independent bridge Bearer token against `onebot-fleet-alma-bridge` on `127.0.0.1` (`AlmaBridgeStore` WAL+FULL + lock). The plugin never holds Gateway or OneBot credentials and has no generic RPC surface. Both v0.8 adapters are offline-verified only; live Orca/Alma/QQ testing remains unverified. Roll back by stopping the adapter/bridge processes and disabling the plugin while preserving their SQLite stores for `uncertain` review.
+
+FleetCore is shared by the embedded Hermes and AstrBot adapters. The diagram below describes the Hermes branch. Refer to the [AstrBot contract](astrbot.md) for registration, native sessions and delivery receipts. Each physical account must have one active connection owner.
 
 ```
 NapCat A -- authenticated OneBot11 WS --\
@@ -180,6 +187,7 @@ Hermes provides native sessions, model execution, approvals and profile-bound cr
 
 - [Permissions](permissions.md), [protected flows](flows.md), [variables and storage](variables.md).
 - [Background work](cron.md), [automation surface](automation.md), [verification map](tests.md).
+- [AstrBot integration contract](astrbot.md), [Orca installation](install-orca.md).
 - [Installation and usage](../README.md), [configuration example](../examples/config.yaml).
 
 ## Known risks linked to implementation

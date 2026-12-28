@@ -1,4 +1,4 @@
-"""Offline operator tooling: no connection or credential reads."""
+"""Fleet operator tools. Only serve commands start connections."""
 
 import argparse
 import hashlib
@@ -7,6 +7,7 @@ import math
 import shutil
 import sqlite3
 import time
+from importlib import import_module
 from pathlib import Path
 
 from .account_state import AccountState
@@ -20,6 +21,19 @@ from .store import Store
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    prefix, separator, _ = __package__.rpartition(".")
+    gateway = import_module(f"{prefix}.onebot_fleet.gateway" if separator else "onebot_fleet.gateway")
+    gateway.configure(
+        commands.add_parser("gateway", help="Validate, serve or inspect the local text gateway")
+    )
+    orca_bot = import_module(f"{prefix}.onebot_fleet.orca_bot" if separator else "onebot_fleet.orca_bot")
+    orca_bot.configure(commands.add_parser("orca-bot", help="Validate or serve the local Orca Bot adapter"))
+    alma_bridge = import_module(
+        f"{prefix}.onebot_fleet.alma_bridge" if separator else "onebot_fleet.alma_bridge"
+    )
+    alma_bridge.configure(
+        commands.add_parser("alma-bridge", help="Validate or serve the local Alma loopback bridge")
+    )
     status = commands.add_parser(
         "status", help="Inspect ledger state counts and uncertain IDs, not message text"
     )
@@ -76,7 +90,17 @@ def main():
         "stage-astrbot", help="Stage a self-contained AstrBot plugin; never enables or starts it"
     )
     astrbot_stage.add_argument("--destination", required=True, type=Path)
+    alma_stage = commands.add_parser(
+        "stage-alma", help="Stage the Alma integration plugin; never enables or writes credentials"
+    )
+    alma_stage.add_argument("--destination", required=True, type=Path)
     args = parser.parse_args()
+    if args.command == "gateway":
+        return gateway.run(args, parser)
+    if args.command == "orca-bot":
+        return orca_bot.run(args, parser)
+    if args.command == "alma-bridge":
+        return alma_bridge.run(args, parser)
     if args.command in {"health", "budget", "reads", "stoploss", "alerts"}:
         if not args.state.is_file():
             parser.error("state database does not exist")
@@ -194,6 +218,19 @@ def main():
     root = Path(__file__).resolve().parents[2]
     source = root / "src"
     packages = ("onebot_fleet", "hermes_onebot_fleet")
+    if args.command == "stage-alma":
+        template = root / "alma_plugin_onebot_fleet"
+        if not all((template / name).is_file() for name in ("manifest.json", "package.json", "main.js")):
+            parser.error("stage-alma requires a complete source repository checkout")
+        destination = args.destination.resolve()
+        if destination.exists() or destination.is_symlink():
+            parser.error("destination exists; review and back it up manually before an upgrade")
+        shutil.copytree(
+            template, destination, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "node_modules")
+        )
+        print("Alma plugin source staged. No credentials, routes or host settings were changed.")
+        print("Review its README and start onebot-fleet-alma-bridge separately before enabling.")
+        return
     if args.command == "stage-astrbot":
         template = root / "astrbot_plugin_onebot_fleet"
         if not (template / "metadata.yaml").is_file() or not all(
@@ -243,7 +280,7 @@ def main():
         )
     # Hermes PM reads plugin-local project dependencies. Never pip into its environment.
     (destination / "pyproject.toml").write_text(
-        '[project]\nname="onebot-fleet-directory"\nversion="0.6.0"\n'
+        '[project]\nname="onebot-fleet-directory"\nversion="0.8.0"\n'
         'requires-python=">=3.12,<3.15"\ndependencies=["aiohttp>=3.12,<4"]\n',
         encoding="utf-8",
     )

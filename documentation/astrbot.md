@@ -1,10 +1,6 @@
-# v0.6：onebot-fleet 宿主边界与 AstrBot 接入
+# AstrBot 原生适配器
 
-## 范围与实测声明
-
-本次交付是现有仓库内的宿主解耦，不新建另一个仓库 / HTTP 中转服务，不更改正在工作的账号或 Hermes profile。现有 GitHub 仓库已按用户要求更名为 [abworks-dev/onebot-fleet](https://github.com/abworks-dev/onebot-fleet)，保留原仓库历史。发行名为 `onebot-fleet`，版本 `0.6.0`。Hermes 兼容入口保留；AstrBot 为新原生平台，不是 `aiocqhttp` 模拟器。
-
-首版验证范围为离线模拟 RPC、临时 SQLite、宿主 doubles 和源码契约检查。不因此声称真实 AstrBot 实例、真实 QQ、陪伴插件（PC）、记忆插件（MC）、图片 / 文件素材收集或主动陪伴已经联调通过。v0.5 及更早的本机真实消息记录不可继承为本版验收。
+使用 AstrBot 原生平台层接收和回复 OneBot 11 结构化文本。配置前先阅读[插件说明](../astrbot_plugin_onebot_fleet/README.md)，从[完整源码](development.md#astrbot)生成包含运行时模块的目录。
 
 ## 模块与所有权
 
@@ -21,7 +17,7 @@
 
 ## AstrBot 安装与配置
 
-完整例子见 [插件说明](../astrbot_plugin_onebot_fleet/README.md)。暂存命令见 [README](../README.md)。
+完整例子见 [插件说明](../astrbot_plugin_onebot_fleet/README.md)。暂存命令见[部署指南](development.md#astrbot)。
 
 1. 只在全新目录生成插件材料；CLI 拒绝覆盖已有目标。
 2. 生成物包括原生插件根目录和 `_vendor` 下的两个 Python 包；不从未知 PyPI 版本拉取本项目，不写入 `sys.path`。缺失 vendor 时，源码模板可使用已安装的 canonical 包；存在但损坏的 vendor 不允许静默降级。
@@ -51,9 +47,15 @@
 
 因此：**不要把宿主 after_sent 当作送达凭证。** 首版通过 `event.fleet_receipts` 提供明确 ACK / 失败视图。依赖该钩子的 PC、MC、审计、关系或任务状态插件必须单独检查，未通过前不要宣称无损兼容。自动分段等高级能力暂不启用。
 
-## 状态保持、切换与回滚
+## 可选私聊限制
 
-本次实现不自动切流，不修改现场状态。未来升级按以下顺序另行操作：
+`private_reply` 默认关闭。启用时必须为 `operator_id` 和 `physical_account` 提供精确的字符串 ID。未提供时拒绝启动该模式。只接受授权用户发给对应物理号的私聊，其他账号不能代发。
+
+只有显式设定 `allow_new_conversation: true` 后，才允许原始纯文本精确匹配 `/new`。带参数、空格、引用、@ 或变体的命令不匹配。是否可以创建对话仍由宿主权限决定。
+
+## 保留状态与切换
+
+切换宿主前停止原有连接。部分账号从原配置消失会影响持久化准入，不能把整池账本复制给两个宿主并行使用。以下步骤用于整个账号池。
 
 1. 停止新入站和所有 publisher / worker，等待已派发任务收束；对可能已发但无回执的任务保留 unknown。
 2. 记录当前逻辑 ID、平台 ID、主角色、授权策略和实际状态路径；备份主 SQLite 及全部 sidecar 和 publisher 状态。不能只复制一份主账本。
@@ -61,14 +63,3 @@
 4. 在离线副本做状态 / schema 检查，保持原 logical_id / 路径，绝不以新名新库重建预算。跨宿主迁移仍需显式确认 AstrBot UMO 与 Hermes 会话不同；本版不迁移历史人格 / 会话。
 5. 新实例先无业务启动，再按人工准入恢复小范围流量；检查 sidecar 的历史占用、hold 和 unknown 仍在。
 6. 若回滚，先停止新入口。恢复时必须保留切换之后新增的终态和预算，不能简单还原旧快照后重新放流，否则可能补发已发送任务。无法对齐时维持停发并人工核对。
-
-状态 / 预算 / 只读请求 / 重连 / 止损的既有约束详见 [可靠性策略](resilience.md)、[账号生命周期](account-lifecycle.md) 与 [配置及存储](variables.md)。
-
-## 下一阶段验收（本次未执行）
-
-- 固定 AstrBot 真实实例冷启动：禁用插件不构造 / 不连接；启用插件先初始化 capability，再启动平台；关闭只清理自己的实例。
-- 双号同群同条 @ 去重、真实人类身份、主备切换 UMO 不变；暂停 / 放行不复活旧入站。
-- 普通文本、事件主动响应、当前事件内同会话 `Context.send_message` 均具有同一 ACK / 失败语义；跨 UMO / 未锚定调用零发送。
-- 混合媒体、自动引用、流式及直接 client 路径明确拒绝；不让 PC 误报成功，不形成第二 sender。
-- ACK 丢失 / 取消 / 重启保持 unknown，不重发；分段失败终止后续片段。
-- 群 / 私聊实际送达由操作者与 QQ 界面核对；不得据此推断离线私聊补收、生产稳定或免风控。
